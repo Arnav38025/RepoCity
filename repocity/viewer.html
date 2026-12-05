@@ -106,6 +106,7 @@
     background: rgba(148, 163, 184, 0.05); }
   .dot { width: 11px; height: 11px; border-radius: 50%; flex: none;
     background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.75), transparent 55%), var(--c); }
+  .lchip b { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--ink); }
   #aboutBtn { margin-top: 12px; padding: 0; border: none; background: none; cursor: pointer;
     font-family: var(--sans); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase;
     color: var(--ink-faint); transition: color 0.2s ease; }
@@ -159,6 +160,11 @@
     box-shadow: var(--glass-shadow); padding: 10px 12px; font-size: 13px; max-width: 320px; }
   #tooltip b { color: #fff; font-family: var(--mono); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
   #tooltip .meta { color: var(--ink-dim); font-size: 12.5px; line-height: 1.55; }
+  #tooltip .dot { display: inline-block; margin-right: 6px; vertical-align: -1px; }
+  #tooltip .tbar { display: block; height: 3px; margin-top: 8px; border-radius: 99px;
+    background: rgba(148, 163, 184, 0.18); overflow: hidden; }
+  #tooltip .tbar i { display: block; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #7dd3fc, #c084fc); }
   #hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
     display: flex; gap: 16px; padding: 7px 16px; border-radius: 999px; white-space: nowrap;
     font-size: 11.5px; color: var(--ink-dim); }
@@ -167,8 +173,15 @@
     border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; margin-right: 5px; }
   button:focus-visible, #search:focus-visible { outline: 2px solid rgba(125, 211, 252, 0.7);
     outline-offset: 2px; }
+
+  /* ---------- Status bar (bottom-right) ---------- */
+  #status { position: fixed; right: 16px; bottom: 14px; z-index: 10;
+    display: flex; gap: 8px; padding: 7px 14px; border-radius: 999px; white-space: nowrap;
+    font-size: 11.5px; color: var(--ink-dim); }
+  #status b { color: var(--ink); font-weight: 600; }
+  #status .sep { color: var(--ink-faint); }
   @media (max-width: 760px) {
-    #hint { display: none; }
+    #hint, #status { display: none; }
     #hud { top: 8px; left: 8px; right: 8px; width: auto; max-width: none; }
     #controlsBar { top: auto; bottom: 10px; left: 8px; right: 8px;
       justify-content: center; max-width: none; }
@@ -225,6 +238,7 @@
   <button id="btnOrbit" class="pill" aria-pressed="false">Auto-orbit</button>
   <button id="btnLabels" class="pill on" aria-pressed="true">Labels</button>
   <button id="btnWindows" class="pill on" aria-pressed="true">Windows</button>
+  <button id="btnReset" class="pill" title="Fly back to the opening view (R)">Reset view</button>
 </div>
 
 <aside id="card" class="glass">
@@ -247,7 +261,10 @@
   <span><kbd>right-drag</kbd>pan</span>
   <span><kbd>click</kbd>pin a building</span>
   <span><kbd>esc</kbd>unpin</span>
+  <span><kbd>/</kbd>search</span>
+  <span><kbd>r</kbd>reset view</span>
 </div>
+<div id="status" class="glass" role="status"></div>
 
 <script>
   // Failsafe: if the module below never runs (CDN unreachable, no WebGL),
@@ -278,7 +295,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
 document.getElementById('chips').innerHTML =
   `<span class="chip"><b>${fmt(repo.files)}</b><span>files</span></span>` +
   `<span class="chip"><b>${fmt(repo.lines)}</b><span>lines</span></span>` +
-  `<span class="chip"><b>${fmt(repo.districts)}</b><span>districts</span></span>`;
+  `<span class="chip"><b>${fmt(repo.districts)}</b><span>districts</span></span>` +
+  (repo.avg_lines != null
+    ? `<span class="chip"><b>${fmt(repo.avg_lines)}</b><span>avg lines / file</span></span>` : '');
 {
   const rows = [];
   if (repo.tallest) rows.push(
@@ -291,8 +310,10 @@ const LEGEND = [
   ['#FFB020', 'last week'], ['#FF7A1A', 'last month'], ['#2EC4B6', 'last 3 months'],
   ['#3B82F6', 'last year'], ['#64748B', 'over a year ago'],
 ];
+const bucketCounts = {};
+for (const b of buildings) bucketCounts[b.color] = (bucketCounts[b.color] || 0) + 1;
 document.getElementById('legend').innerHTML = LEGEND.map(([c, label]) =>
-  `<span class="lchip"><i class="dot" style="--c:${c}"></i>changed in the ${label}</span>`).join('');
+  `<span class="lchip"><i class="dot" style="--c:${c}"></i><b>${fmt(bucketCounts[c] || 0)}</b> changed in the ${label}</span>`).join('');
 
 // --- Scene ----------------------------------------------------------------
 const scene = new THREE.Scene();
@@ -519,6 +540,25 @@ btnWindows.addEventListener('click', () => {
   winMesh.visible = on;
 });
 
+// --- Status bar ---------------------------------------------------------------
+// Live summary of the scene: mode, city size, and toggle states. Refreshed
+// after any control-bar click (the specific handler runs first) and after
+// keyboard shortcuts, so it never disagrees with the scene.
+const statusEl = document.getElementById('status');
+function refreshStatus() {
+  const modeLabel = mode.charAt(0).toUpperCase() + mode.slice(1);
+  statusEl.innerHTML =
+    `<span><b>${esc(modeLabel)}</b></span><span class="sep">&middot;</span>` +
+    `<span>${fmt(buildings.length)} buildings</span><span class="sep">&middot;</span>` +
+    `<span>${fmt(districts.length)} districts</span><span class="sep">&middot;</span>` +
+    `<span>orbit ${controls.autoRotate ? 'on' : 'off'}</span><span class="sep">&middot;</span>` +
+    `<span>labels ${btnLabels.classList.contains('on') ? 'on' : 'off'}</span><span class="sep">&middot;</span>` +
+    `<span>windows ${btnWindows.classList.contains('on') ? 'on' : 'off'}</span>`;
+}
+document.getElementById('btnReset').addEventListener('click', resetView);
+document.getElementById('controlsBar').addEventListener('click', () => refreshStatus());
+refreshStatus();
+
 // --- HUD collapse + About ---------------------------------------------------
 const collapseBtn = document.getElementById('collapseBtn');
 collapseBtn.addEventListener('click', () => {
@@ -577,19 +617,25 @@ copyBtn.addEventListener('click', async () => {
 });
 
 // --- Smooth camera flight -----------------------------------------------------
+// Home view, captured once the opening framing is set.
+const homeTarget = controls.target.clone();
+const homePos = camera.position.clone();
 let flight = null;
 const easeInOut = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-function flyTo(mesh, dur = 1200) {
-  const target = mesh.position.clone();
-  const off = Math.max(20, mesh.userData.building.h * 0.9);
+function flyToPos(toT, toC, dur = 1200) {
   flight = {
     t0: performance.now(), dur,
-    fromT: controls.target.clone(), toT: target,
-    fromC: camera.position.clone(),
-    toC: new THREE.Vector3(target.x + off, target.y + off * 0.85 + 10, target.z + off),
+    fromT: controls.target.clone(), toT: toT.clone(),
+    fromC: camera.position.clone(), toC: toC.clone(),
   };
   controls.enabled = false;
 }
+function flyTo(mesh, dur = 1200) {
+  const target = mesh.position.clone();
+  const off = Math.max(20, mesh.userData.building.h * 0.9);
+  flyToPos(target, new THREE.Vector3(target.x + off, target.y + off * 0.85 + 10, target.z + off), dur);
+}
+function resetView() { pin(null); flyToPos(homeTarget, homePos); }
 // Cancel on pointerdown in the capture phase, before OrbitControls sees
 // the event: otherwise controls (disabled mid-flight) swallow the first
 // drag after an interrupted flight.
@@ -629,12 +675,16 @@ function updateHover() {
   if (mesh !== hovered) { hovered = mesh; refreshHighlight(); }
   if (mesh) {
     const b = mesh.userData.building;
+    const tallestLines = (repo.tallest && repo.tallest.lines) || 1;
+    const heightPct = Math.max(2, Math.round((b.lines / tallestLines) * 100));
     tooltip.style.display = 'block';
     tooltip.style.left = Math.max(8, Math.min(x + 16, innerWidth - 336)) + 'px';
-    tooltip.style.top = Math.max(8, Math.min(y + 16, innerHeight - 130)) + 'px';
-    tooltip.innerHTML = `<b>${esc(b.path)}</b><br><span class="meta">${esc(b.district)} district<br>` +
+    tooltip.style.top = Math.max(8, Math.min(y + 16, innerHeight - 150)) + 'px';
+    tooltip.innerHTML = `<b>${esc(b.path)}</b><br><span class="meta">` +
+      `<i class="dot" style="--c:${esc(b.color)}"></i>${esc(b.district)} district<br>` +
       `${fmt(b.lines)} lines · ${fmt(b.commits)} commits<br>` +
-      `last change: ${esc(b.last_commit || 'unknown')} · ${esc(b.recency)}</span>`;
+      `last change: ${esc(b.last_commit || 'unknown')} · ${esc(b.recency)}</span>` +
+      `<span class="tbar" title="${heightPct}% of the tallest file"><i style="width:${heightPct}%"></i></span>`;
   } else {
     tooltip.style.display = 'none';
   }
@@ -713,6 +763,26 @@ searchInput.addEventListener('keydown', (e) => {
 searchInput.addEventListener('blur', () => setTimeout(closeSuggestions, 120));
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeSuggestions(); pin(null); }
+});
+
+// --- Keyboard shortcuts -------------------------------------------------------
+// 1/2/3 switch scene mode, o/l/w flip the toggles, r resets the view,
+// h collapses the HUD, / focuses search. Ignored while typing in search.
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.activeElement === searchInput) return;
+  const k = e.key.toLowerCase();
+  if (k === '1') applyMode('day');
+  else if (k === '2') applyMode('dusk');
+  else if (k === '3') applyMode('night');
+  else if (k === 'o') btnOrbit.click();
+  else if (k === 'l') btnLabels.click();
+  else if (k === 'w') btnWindows.click();
+  else if (k === 'r') resetView();
+  else if (k === 'h') collapseBtn.click();
+  else if (k === '/') { e.preventDefault(); searchInput.focus(); }
+  else return;
+  refreshStatus();
 });
 
 // --- Resize, render loop, loader ----------------------------------------------
