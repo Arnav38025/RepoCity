@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "repocity"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turn any codebase into an explorable 3D city. No API keys, no accounts."
 readme = "README.md"
 license = { text = "MIT" }

@@ -6,12 +6,14 @@
 <title>__TITLE__</title>
 <style>
   :root {
-    --glass-bg: rgba(11, 17, 32, 0.62);
+    color-scheme: dark;
+    --glass-bg: rgba(11, 17, 32, 0.66);
     --glass-border: rgba(148, 163, 184, 0.22);
     --glass-shadow: 0 12px 40px rgba(2, 6, 18, 0.45);
+    --field-bg: rgba(2, 8, 23, 0.55);
     --ink: #e8eef7;
-    --ink-dim: #94a3b8;
-    --ink-faint: #64748b;
+    --ink-dim: #a5b3c7;
+    --ink-faint: #72839b;
     --accent: #7dd3fc;
     --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -20,6 +22,9 @@
     font-family: var(--sans); color: var(--ink); }
   #app { position: fixed; inset: 0; }
   #app canvas { display: block; }
+  button, select, input { font-family: var(--sans); }
+  button:focus-visible, select:focus-visible, input:focus-visible,
+  canvas:focus-visible { outline: 2px solid rgba(125, 211, 252, 0.75); outline-offset: 2px; }
 
   /* Soft vignette over the scene, below the UI. */
   #vignette { position: fixed; inset: 0; z-index: 4; pointer-events: none;
@@ -28,6 +33,10 @@
   .glass { background: var(--glass-bg); border: 1px solid var(--glass-border);
     border-radius: 16px; box-shadow: var(--glass-shadow);
     backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); }
+  .eyebrow { font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none;
+    background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.75), transparent 55%), var(--c); }
 
   /* ---------- Loading overlay ---------- */
   #loader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column;
@@ -45,49 +54,61 @@
     background: linear-gradient(90deg, transparent, #7dd3fc, #c084fc, transparent);
     animation: shimmer 1.2s ease-in-out infinite; }
   @keyframes shimmer { 0% { transform: translateX(-110%); } 100% { transform: translateX(280%); } }
-  #loader .sub { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-faint); }
+  #loader .sub { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--ink-faint); text-align: center; padding: 0 24px; line-height: 1.7; }
 
   /* ---------- HUD (top-left) ---------- */
-  #hud { position: fixed; top: 16px; left: 16px; z-index: 10; width: 348px; max-width: calc(100vw - 32px);
-    padding: 16px 18px 14px; transition: box-shadow 0.3s ease; }
+  #hud { position: fixed; top: 16px; left: 16px; z-index: 10; width: 344px;
+    max-width: calc(100vw - 32px); padding: 16px 18px 13px; box-sizing: border-box; }
   #hudHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-  #hud h1 { font-size: 21px; font-weight: 700; letter-spacing: 0.06em; margin: 0;
-    text-transform: uppercase; overflow-wrap: anywhere;
+  #hud h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.06em; margin: 0;
+    text-transform: uppercase; overflow-wrap: anywhere; line-height: 1.2;
     background: linear-gradient(100deg, #f0f9ff, #a5b4fc 55%, #d8b4fe);
     -webkit-background-clip: text; background-clip: text; color: transparent; }
-  #collapseBtn { flex: none; width: 24px; height: 24px; margin-top: 2px; border-radius: 8px;
+  #collapseBtn { flex: none; width: 24px; height: 24px; margin-top: 1px; border-radius: 8px;
     border: 1px solid var(--glass-border); background: rgba(148, 163, 184, 0.08); color: var(--ink-dim);
-    cursor: pointer; font-size: 13px; line-height: 1; display: flex; align-items: center; justify-content: center;
-    transition: transform 0.35s ease, background 0.2s ease; }
+    cursor: pointer; font-size: 13px; line-height: 1; display: flex; align-items: center;
+    justify-content: center; transition: transform 0.35s ease, background 0.2s ease; }
   #collapseBtn:hover { background: rgba(148, 163, 184, 0.2); color: var(--ink); }
   #hud.collapsed #collapseBtn { transform: rotate(-90deg); }
-  #hudBody { max-height: 72vh; opacity: 1; overflow: hidden; visibility: visible;
+  #hudBody { max-height: 78vh; opacity: 1; overflow: hidden; visibility: visible;
     transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.4s ease, visibility 0s;
-    margin-top: 10px; }
+    margin-top: 13px; }
   #hud.collapsed #hudBody { max-height: 0; opacity: 0; margin-top: 0; visibility: hidden;
     transition: max-height 0.4s ease, opacity 0.3s ease, margin 0.4s ease, visibility 0s linear 0.4s; }
 
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 11px;
-    border-radius: 999px; border: 1px solid var(--glass-border);
-    background: rgba(148, 163, 184, 0.07); }
-  .chip b { font-family: var(--mono); font-size: 13px; font-weight: 600; color: #fff; }
-  .chip span { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
-  #superlatives { font-size: 12.5px; line-height: 1.65; color: var(--ink-dim); margin-top: 10px; }
-  #superlatives .mono { font-family: var(--mono); font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
-  #superlatives .lbl { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); margin-right: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .stat { padding: 0 12px; border-left: 1px solid var(--glass-border); min-width: 0; }
+  .stat:first-child { padding-left: 0; border-left: none; }
+  .stat b { display: block; font-family: var(--mono); font-size: 16px; font-weight: 650;
+    color: #fff; letter-spacing: -0.02em; white-space: nowrap; }
+  .stat span { display: block; margin-top: 2px; font-size: 9.5px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  #hudMeta { margin-top: 9px; font-size: 11.5px; color: var(--ink-faint); }
+  #hudMeta b { font-family: var(--mono); font-weight: 600; color: var(--ink-dim); }
+  #hudMeta:empty { display: none; }
+
+  #superlatives { margin-top: 10px; display: grid; gap: 3px; }
+  #superlatives .row { display: flex; align-items: baseline; gap: 7px; font-size: 12px;
+    color: var(--ink-faint); min-width: 0; }
+  #superlatives .lbl { flex: none; width: 52px; font-size: 9.5px; letter-spacing: 0.13em;
+    text-transform: uppercase; }
+  #superlatives .mono { font-family: var(--mono); font-size: 11.5px; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #superlatives .tail { flex: none; font-family: var(--mono); font-size: 11px; }
 
   /* ---------- Search ---------- */
-  #searchWrap { position: relative; margin-top: 12px; }
+  #searchWrap { position: relative; margin-top: 13px; }
   #search { width: 100%; box-sizing: border-box; padding: 9px 12px; font-size: 13px;
     font-family: var(--mono); color: var(--ink); border-radius: 10px; outline: none;
-    border: 1px solid var(--glass-border); background: rgba(2, 8, 23, 0.55);
+    border: 1px solid var(--glass-border); background: var(--field-bg);
     transition: border-color 0.2s ease, box-shadow 0.2s ease; }
   #search::placeholder { color: var(--ink-faint); font-family: var(--sans); }
-  #search:focus { border-color: rgba(125, 211, 252, 0.55); box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.15); }
+  #search:focus { border-color: rgba(125, 211, 252, 0.55);
+    box-shadow: 0 0 0 3px rgba(125, 211, 252, 0.15); }
   #suggestions { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 30;
     border-radius: 12px; overflow: hidden; display: none; padding: 4px;
-    background: rgba(10, 15, 30, 0.92); border: 1px solid var(--glass-border);
+    background: rgba(10, 15, 30, 0.95); border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
   #suggestions.open { display: block; }
   .sugg { display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
@@ -99,40 +120,108 @@
   .sugg.empty { cursor: default; color: var(--ink-faint); font-size: 12px; }
   .sugg.empty:hover { background: none; }
 
-  /* ---------- Legend + About ---------- */
-  #legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-  .lchip { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-dim);
-    padding: 4px 10px 4px 7px; border-radius: 999px; border: 1px solid var(--glass-border);
-    background: rgba(148, 163, 184, 0.05); }
-  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none;
-    background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, 0.75), transparent 55%), var(--c); }
-  .lchip b { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--ink); }
-  #aboutBtn { margin-top: 12px; padding: 0; border: none; background: none; cursor: pointer;
-    font-family: var(--sans); font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase;
+  /* ---------- Color mode + legend ---------- */
+  .sectionHead { display: flex; align-items: center; justify-content: space-between;
+    margin: 15px 0 7px; }
+  .seg { display: flex; gap: 2px; padding: 2px; border-radius: 999px;
+    background: rgba(2, 8, 23, 0.45); }
+  .seg button, .pill { border: none; cursor: pointer; font-size: 12px; color: var(--ink-dim);
+    background: transparent; border-radius: 999px; padding: 6px 12px;
+    transition: background 0.2s ease, color 0.2s ease; white-space: nowrap; }
+  .seg button:hover, .pill:hover { color: var(--ink); }
+  .seg button.on { background: rgba(125, 211, 252, 0.22); color: #e0f2fe; }
+  #colorSeg { width: 100%; box-sizing: border-box; }
+  #colorSeg button { flex: 1; padding: 6px 2px; font-size: 11.5px; }
+  #legend { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; min-height: 24px; }
+  .lchip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-dim);
+    padding: 3px 9px 3px 6px; border-radius: 999px; border: 1px solid var(--glass-border);
+    background: rgba(148, 163, 184, 0.05); max-width: 100%; }
+  .lchip b { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--ink); }
+  .lchip .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .scale { width: 100%; }
+  .scaleBar { height: 8px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.12); }
+  .scaleEnds { display: flex; justify-content: space-between; margin-top: 4px;
+    font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint); }
+  .scaleEnds .mid { font-family: var(--sans); letter-spacing: 0.04em; }
+
+  /* ---------- Filters ---------- */
+  #filterGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  #filterGrid select { width: 100%; min-width: 0; box-sizing: border-box; padding: 7px 8px;
+    font-size: 12px; color: var(--ink); border-radius: 9px; cursor: pointer;
+    border: 1px solid var(--glass-border); background: var(--field-bg);
+    text-overflow: ellipsis; }
+  #filterFoot { display: flex; align-items: center; gap: 10px; margin-top: 8px;
+    font-size: 11.5px; color: var(--ink-faint); min-height: 20px; }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    color: var(--ink-dim); user-select: none; }
+  .check input { accent-color: #38bdf8; margin: 0; cursor: pointer; }
+  #fileCount { font-family: var(--mono); font-size: 11px; margin-left: auto; }
+  #clearFilters { display: none; padding: 2px 8px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(125, 211, 252, 0.4); background: rgba(125, 211, 252, 0.1);
+    color: #bae6fd; font-size: 11px; }
+  #clearFilters.show { display: inline-block; }
+  #clearFilters:hover { background: rgba(125, 211, 252, 0.2); }
+
+  #aboutBtn { margin-top: 10px; padding: 0; border: none; background: none; cursor: pointer;
+    font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
     color: var(--ink-faint); transition: color 0.2s ease; }
   #aboutBtn:hover { color: var(--accent); }
   #aboutBtn .chev { display: inline-block; transition: transform 0.3s ease; }
   #aboutBtn.open .chev { transform: rotate(180deg); }
-  #about { max-height: 0; opacity: 0; overflow: hidden; transition: max-height 0.35s ease, opacity 0.3s ease; }
-  #about.open { max-height: 140px; opacity: 1; }
-  #about p { font-size: 12.5px; line-height: 1.65; color: var(--ink-dim); margin: 8px 0 2px; }
+  #about { max-height: 0; opacity: 0; overflow: hidden;
+    transition: max-height 0.35s ease, opacity 0.3s ease; }
+  #about.open { max-height: 170px; opacity: 1; }
+  #about p { font-size: 12px; line-height: 1.65; color: var(--ink-dim); margin: 7px 0 2px; }
 
   /* ---------- Control bar (top-right) ---------- */
-  #controlsBar { position: fixed; top: 16px; right: 16px; z-index: 10; display: flex;
-    align-items: center; gap: 6px; padding: 6px; border-radius: 999px; flex-wrap: wrap; justify-content: flex-end; }
-  .seg { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(2, 8, 23, 0.45); }
-  .seg button, .pill { border: none; cursor: pointer; font-family: var(--sans); font-size: 12px;
-    color: var(--ink-dim); background: transparent; border-radius: 999px; padding: 6px 12px;
-    transition: background 0.2s ease, color 0.2s ease; white-space: nowrap; }
-  .seg button:hover, .pill:hover { color: var(--ink); }
-  .seg button.on { background: rgba(125, 211, 252, 0.22); color: #e0f2fe; }
-  .pill { border: 1px solid transparent; }
+  #controlsBar { position: fixed; top: 16px; right: 16px; z-index: 12; display: flex;
+    align-items: center; gap: 4px; padding: 6px; border-radius: 999px;
+    flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 32px); }
+  .pill { border: 1px solid transparent; padding: 6px 11px; }
   .pill.on { background: rgba(148, 163, 184, 0.14); border-color: var(--glass-border); color: var(--ink); }
+  .pill:disabled { opacity: 0.42; cursor: not-allowed; }
   .vsep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--glass-border); }
 
+  /* ---------- Insights (right) ---------- */
+  #insights { position: fixed; top: 72px; right: 16px; z-index: 11; width: 302px;
+    max-width: calc(100vw - 32px); box-sizing: border-box; padding: 16px 18px 14px;
+    max-height: calc(100vh - 150px); overflow-y: auto; scrollbar-width: thin;
+    opacity: 0; transform: translateX(12px); pointer-events: none; visibility: hidden;
+    transition: opacity 0.28s ease, transform 0.28s ease, visibility 0s linear 0.28s; }
+  #insights.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible;
+    transition: opacity 0.28s ease, transform 0.28s ease, visibility 0s; }
+  #insights h2 { margin: 0; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
+  #insights h3 { margin: 17px 0 8px; font-size: 10px; font-weight: 600; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--ink-faint); }
+  .langRow { display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center;
+    font-size: 12px; margin-top: 7px; }
+  .langRow .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-dim); }
+  .langRow .val { font-family: var(--mono); font-size: 11px; color: var(--ink-faint); }
+  .langBar { grid-column: 2 / 4; height: 4px; border-radius: 99px; margin-top: -2px;
+    background: rgba(148, 163, 184, 0.14); overflow: hidden; }
+  .langBar i { display: block; height: 100%; border-radius: 99px; background: var(--c); }
+  .fileLink { display: flex; align-items: baseline; gap: 8px; box-sizing: border-box;
+    padding: 6px 8px; margin: 0 -8px; width: calc(100% + 16px); border: none; border-radius: 9px;
+    background: transparent; color: var(--ink); cursor: pointer; text-align: left; }
+  .fileLink:hover { background: rgba(125, 211, 252, 0.11); }
+  .fileLink .p { flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fileLink .n { flex: none; font-family: var(--mono); font-size: 10.5px; color: var(--ink-faint); }
+  .score { flex: none; width: 30px; text-align: right; font-family: var(--mono);
+    font-size: 12px; font-weight: 700; color: var(--c, #ffb020); }
+  .insightGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .tile { padding: 10px 11px; border: 1px solid var(--glass-border); border-radius: 12px;
+    background: rgba(148, 163, 184, 0.05); min-width: 0; }
+  .tile b { display: block; font-family: var(--mono); font-size: 15px; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile span { display: block; margin-top: 3px; font-size: 9.5px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--ink-faint); line-height: 1.45; }
+  .emptyNote { font-size: 12.5px; line-height: 1.6; color: var(--ink-dim); }
+
   /* ---------- Detail card (bottom-left) ---------- */
-  #card { position: fixed; left: 16px; bottom: 52px; z-index: 11; width: 330px;
-    max-width: calc(100vw - 32px); padding: 16px 18px 14px;
+  #card { position: fixed; left: 16px; bottom: 52px; z-index: 13; width: 344px;
+    max-width: calc(100vw - 32px); box-sizing: border-box; padding: 16px 18px 14px;
+    max-height: calc(100vh - 90px); overflow-y: auto; scrollbar-width: thin;
     opacity: 0; transform: translateY(14px); pointer-events: none; visibility: hidden;
     transition: opacity 0.3s ease, transform 0.3s ease, visibility 0s linear 0.3s; }
   #card.show { opacity: 1; transform: translateY(0); pointer-events: auto; visibility: visible;
@@ -143,49 +232,81 @@
   #cardClose:hover { color: var(--ink); background: rgba(148, 163, 184, 0.2); }
   #cardPath { font-family: var(--mono); font-size: 13.5px; font-weight: 600; color: #fff;
     overflow-wrap: anywhere; padding-right: 26px; line-height: 1.45; }
-  #cardGrid { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin-top: 12px; font-size: 12.5px; }
-  #cardGrid dt { font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint);
-    align-self: center; }
-  #cardGrid dd { margin: 0; color: var(--ink); font-family: var(--mono); font-size: 12.5px; overflow-wrap: anywhere; }
-  #cardGrid dd .dot { display: inline-block; margin-right: 7px; vertical-align: -1px; }
-  #copyBtn { margin-top: 14px; width: 100%; padding: 8px 0; border-radius: 10px; cursor: pointer;
+  #cardSub { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 6px;
+    font-size: 11.5px; color: var(--ink-dim); }
+  .badge { padding: 1px 7px; border-radius: 999px; border: 1px solid var(--glass-border);
+    font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--accent); }
+  .cardTiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 13px; }
+  .meterHead { display: flex; justify-content: space-between; align-items: baseline; margin-top: 13px; }
+  .meterHead b { font-family: var(--mono); font-size: 12px; }
+  .meter { height: 6px; border-radius: 99px; margin-top: 5px; overflow: hidden;
+    background: rgba(148, 163, 184, 0.15); }
+  .meter i { display: block; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #2ec4b6, #ffb020 62%, #ef4444); }
+  #cardGrid { display: grid; grid-template-columns: 86px 1fr; gap: 6px 12px;
+    margin: 13px 0 0; font-size: 12px; }
+  #cardGrid dt { font-size: 9.5px; letter-spacing: 0.13em; text-transform: uppercase;
+    color: var(--ink-faint); align-self: center; }
+  #cardGrid dd { margin: 0; color: var(--ink); font-family: var(--mono); font-size: 11.5px;
+    overflow-wrap: anywhere; line-height: 1.5; }
+  .plus { color: #6ee7b7; } .minus { color: #fca5a5; }
+  .depHead { margin-top: 13px; display: flex; gap: 12px; align-items: center; }
+  .arcKey { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: var(--ink-faint); }
+  .arcKey i { width: 14px; height: 2px; border-radius: 9px; background: var(--c); }
+  .depList { margin-top: 5px; }
+  .depList .fileLink { padding: 4px 8px; }
+  #copyBtn { margin-top: 13px; width: 100%; padding: 8px 0; border-radius: 10px; cursor: pointer;
     border: 1px solid rgba(125, 211, 252, 0.4); background: rgba(125, 211, 252, 0.12);
-    color: #bae6fd; font-family: var(--sans); font-size: 12.5px; letter-spacing: 0.04em;
-    transition: background 0.2s ease; }
+    color: #bae6fd; font-size: 12.5px; letter-spacing: 0.04em; transition: background 0.2s ease; }
   #copyBtn:hover { background: rgba(125, 211, 252, 0.22); }
 
-  /* ---------- Tooltip + hint bar ---------- */
+  /* ---------- Tooltip, hint, status, minimap ---------- */
   #tooltip { position: fixed; z-index: 20; pointer-events: none; display: none;
     background: rgba(10, 15, 30, 0.94); border: 1px solid var(--glass-border); border-radius: 10px;
     box-shadow: var(--glass-shadow); padding: 10px 12px; font-size: 13px; max-width: 320px; }
-  #tooltip b { color: #fff; font-family: var(--mono); font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
-  #tooltip .meta { color: var(--ink-dim); font-size: 12.5px; line-height: 1.55; }
+  #tooltip b { color: #fff; font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+    overflow-wrap: anywhere; }
+  #tooltip .meta { color: var(--ink-dim); font-size: 12px; line-height: 1.6; }
   #tooltip .dot { display: inline-block; margin-right: 6px; vertical-align: -1px; }
   #tooltip .tbar { display: block; height: 3px; margin-top: 8px; border-radius: 99px;
     background: rgba(148, 163, 184, 0.18); overflow: hidden; }
   #tooltip .tbar i { display: block; height: 100%; border-radius: 99px;
     background: linear-gradient(90deg, #7dd3fc, #c084fc); }
   #hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
-    display: flex; gap: 16px; padding: 7px 16px; border-radius: 999px; white-space: nowrap;
-    font-size: 11.5px; color: var(--ink-dim); }
-  #hint kbd { font-family: var(--mono); font-size: 10.5px; color: var(--ink);
+    display: flex; gap: 13px; padding: 7px 15px; border-radius: 999px; white-space: nowrap;
+    font-size: 11px; color: var(--ink-dim); }
+  #hint kbd { font-family: var(--mono); font-size: 10px; color: var(--ink);
     background: rgba(148, 163, 184, 0.14); border: 1px solid var(--glass-border);
-    border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; margin-right: 5px; }
-  button:focus-visible, #search:focus-visible { outline: 2px solid rgba(125, 211, 252, 0.7);
-    outline-offset: 2px; }
-
-  /* ---------- Status bar (bottom-right) ---------- */
-  #status { position: fixed; right: 16px; bottom: 14px; z-index: 10;
-    display: flex; gap: 8px; padding: 7px 14px; border-radius: 999px; white-space: nowrap;
-    font-size: 11.5px; color: var(--ink-dim); }
+    border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; margin-right: 4px; }
+  #status { position: fixed; right: 16px; bottom: 14px; z-index: 10; display: flex; gap: 7px;
+    padding: 7px 13px; border-radius: 999px; white-space: nowrap;
+    font-size: 11px; color: var(--ink-dim); }
   #status b { color: var(--ink); font-weight: 600; }
   #status .sep { color: var(--ink-faint); }
+  #minimapWrap { position: fixed; right: 16px; bottom: 52px; z-index: 10; padding: 9px 10px 7px;
+    border-radius: 14px; }
+  #minimapWrap .mapHead { display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 5px; }
+  #minimapWrap .mapHead span:last-child { font-size: 9.5px; color: var(--ink-faint); }
+  #minimap { display: block; width: 186px; height: 124px; border-radius: 8px; cursor: crosshair;
+    background: rgba(2, 8, 23, 0.42); }
+  #minimapWrap.hidden { display: none; }
+
+  @media (max-width: 1180px) { #hint { display: none; } }
   @media (max-width: 760px) {
-    #hint, #status { display: none; }
+    #hint, #status, #minimapWrap { display: none; }
     #hud { top: 8px; left: 8px; right: 8px; width: auto; max-width: none; }
+    #hudBody { max-height: 62vh; overflow-y: auto; }
     #controlsBar { top: auto; bottom: 10px; left: 8px; right: 8px;
-      justify-content: center; max-width: none; }
-    #card { left: 8px; right: 8px; width: auto; max-width: none; bottom: 76px; }
+      justify-content: center; max-width: none; border-radius: 18px; }
+    #card { left: 8px; right: 8px; width: auto; max-width: none; bottom: 104px; }
+    #insights { top: auto; bottom: 104px; left: 8px; right: 8px; width: auto;
+      max-width: none; max-height: 52vh; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
 </style>
 <script type="importmap">
@@ -208,10 +329,12 @@
 <div id="hud" class="glass">
   <div id="hudHead">
     <h1 id="title">__TITLE__</h1>
-    <button id="collapseBtn" title="Collapse panel" aria-label="Collapse panel" aria-expanded="true" aria-controls="hudBody">&#9662;</button>
+    <button id="collapseBtn" title="Collapse panel (H)" aria-label="Collapse panel"
+      aria-expanded="true" aria-controls="hudBody">&#9662;</button>
   </div>
   <div id="hudBody">
-    <div class="chips" id="chips"></div>
+    <div class="stats" id="chips"></div>
+    <div id="hudMeta"></div>
     <div id="superlatives"></div>
     <div id="searchWrap">
       <input id="search" placeholder="Search a file path..." autocomplete="off" spellcheck="false"
@@ -219,11 +342,33 @@
         aria-controls="suggestions" aria-autocomplete="list">
       <div id="suggestions" role="listbox"></div>
     </div>
-    <div id="legend"></div>
+
+    <div class="sectionHead"><span class="eyebrow">Color by</span></div>
+    <div class="seg" id="colorSeg" role="group" aria-label="Building color mode">
+      <button data-color="recency" aria-pressed="true">Recency</button>
+      <button data-color="language" aria-pressed="false">Language</button>
+      <button data-color="complexity" aria-pressed="false">Complexity</button>
+      <button data-color="hotspots" aria-pressed="false">Hotspots</button>
+    </div>
+    <div id="legend" aria-live="polite"></div>
+
+    <div class="sectionHead"><span class="eyebrow">Filter</span></div>
+    <div id="filterGrid">
+      <select id="districtFilter" aria-label="Filter by district"></select>
+      <select id="languageFilter" aria-label="Filter by language"></select>
+    </div>
+    <div id="filterFoot">
+      <label class="check"><input type="checkbox" id="hideTests"> Hide tests</label>
+      <span id="fileCount" role="status"></span>
+      <button id="clearFilters" type="button">Clear</button>
+    </div>
+
     <button id="aboutBtn" aria-expanded="false" aria-controls="about">About <span class="chev">&#9662;</span></button>
     <div id="about">
       <p>Height = lines of code (square-root scale, so the skyline has real towers).
-        Lit windows = recently changed files. Pulsing red beacons mark the tallest 5% of buildings.</p>
+        Lit windows = recently changed files, and pulsing red beacons mark the tallest 5%.
+        Recolor the city by language, complexity or hotspot score; pin a building to see
+        its dependencies as arcs. Color, scene and filters are kept in the URL.</p>
     </div>
   </div>
 </div>
@@ -235,22 +380,24 @@
     <button data-mode="night" class="on" aria-pressed="true">Night</button>
   </div>
   <div class="vsep"></div>
-  <button id="btnOrbit" class="pill" aria-pressed="false">Auto-orbit</button>
-  <button id="btnLabels" class="pill on" aria-pressed="true">Labels</button>
-  <button id="btnWindows" class="pill on" aria-pressed="true">Windows</button>
-  <button id="btnReset" class="pill" title="Fly back to the opening view (R)">Reset view</button>
+  <button id="btnOrbit" class="pill" aria-pressed="false" title="Auto-orbit (O)">Orbit</button>
+  <button id="btnLabels" class="pill on" aria-pressed="true" title="District labels (L)">Labels</button>
+  <button id="btnWindows" class="pill on" aria-pressed="true" title="Lit windows (W)">Windows</button>
+  <button id="btnInsights" class="pill" aria-pressed="false" aria-controls="insights"
+    title="Repository insights (I)">Insights</button>
+  <button id="btnReset" class="pill" title="Fly back to the opening view (R)">Reset</button>
+  <div class="vsep"></div>
+  <button id="btnPng" class="pill" title="Download a PNG snapshot of this view"
+    aria-label="Download PNG snapshot">PNG</button>
+  <button id="btnData" class="pill" title="Download the city data as JSON"
+    aria-label="Download city data as JSON">Data</button>
 </div>
 
-<aside id="card" class="glass">
-  <button id="cardClose" aria-label="Close">&times;</button>
-  <div id="cardPath"></div>
-  <dl id="cardGrid">
-    <dt>District</dt><dd id="cardDistrict"></dd>
-    <dt>Lines</dt><dd id="cardLines"></dd>
-    <dt>Commits</dt><dd id="cardCommits"></dd>
-    <dt>Last change</dt><dd id="cardLast"></dd>
-    <dt>Recency</dt><dd id="cardRecency"></dd>
-  </dl>
+<aside id="insights" class="glass" aria-label="Repository insights"></aside>
+
+<aside id="card" class="glass" aria-label="File details">
+  <button id="cardClose" aria-label="Close file details">&times;</button>
+  <div id="cardBody"></div>
   <button id="copyBtn">Copy path</button>
 </aside>
 
@@ -258,11 +405,17 @@
 <div id="hint" class="glass">
   <span><kbd>drag</kbd>orbit</span>
   <span><kbd>scroll</kbd>zoom</span>
-  <span><kbd>right-drag</kbd>pan</span>
-  <span><kbd>click</kbd>pin a building</span>
-  <span><kbd>esc</kbd>unpin</span>
+  <span><kbd>click</kbd>pin</span>
   <span><kbd>/</kbd>search</span>
-  <span><kbd>r</kbd>reset view</span>
+  <span><kbd>c</kbd>color</span>
+  <span><kbd>i</kbd>insights</span>
+  <span><kbd>m</kbd>map</span>
+  <span><kbd>r</kbd>reset</span>
+</div>
+<div id="minimapWrap" class="glass">
+  <div class="mapHead"><span class="eyebrow">Map</span><span>click to travel</span></div>
+  <canvas id="minimap" width="372" height="248" tabindex="0"
+    aria-label="City minimap. Click a point to move the camera there."></canvas>
 </div>
 <div id="status" class="glass" role="status"></div>
 
@@ -282,45 +435,216 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const CITY = __CITY_DATA__;
-const repo = CITY.repo || {};
-const buildings = Array.isArray(CITY.buildings) ? CITY.buildings : [];
-const districts = Array.isArray(CITY.districts) ? CITY.districts : [];
-const fmt = (n) => (n || 0).toLocaleString();
+const repo = (CITY && CITY.repo) || {};
+const districts = Array.isArray(CITY && CITY.districts) ? CITY.districts : [];
+const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const fmt = (n) => num(n).toLocaleString();
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // File paths come from the scanned repo and can contain <, >, & or quotes;
 // anything rendered through innerHTML must go through this first.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// --- HUD text -------------------------------------------------------------
-document.getElementById('chips').innerHTML =
-  `<span class="chip"><b>${fmt(repo.files)}</b><span>files</span></span>` +
-  `<span class="chip"><b>${fmt(repo.lines)}</b><span>lines</span></span>` +
-  `<span class="chip"><b>${fmt(repo.districts)}</b><span>districts</span></span>` +
-  (repo.avg_lines != null
-    ? `<span class="chip"><b>${fmt(repo.avg_lines)}</b><span>avg lines / file</span></span>` : '');
+/* Defensive copies: older city JSON (no language / complexity / dependency
+   fields) must still render, and the exported CITY object stays untouched.
+   b.color is the backend's recency color — normalised to lowercase once
+   here, because the backend emits '#ffb020' while the old legend/window
+   constants were uppercase, so every bucket count read zero. It is never
+   overwritten by a color mode; modes only repaint materials. */
+const buildings = (Array.isArray(CITY && CITY.buildings) ? CITY.buildings : []).map((b) => ({
+  ...b,
+  path: String(b.path ?? ''), district: String(b.district ?? 'root'),
+  x: num(b.x), z: num(b.z), w: num(b.w) || 1, d: num(b.d) || 1, h: num(b.h),
+  lines: num(b.lines), commits: num(b.commits),
+  color: /^#[0-9a-f]{6}$/.test(String(b.color || '').toLowerCase())
+      ? String(b.color).toLowerCase() : '#64748b',  // never interpolate raw repo strings into CSS
+  recency: b.recency || 'unknown', language: b.language || 'Unknown',
+  extension: b.extension || '', size_bytes: num(b.size_bytes),
+  blank_lines: num(b.blank_lines), comment_lines: num(b.comment_lines),
+  complexity: num(b.complexity), functions: num(b.functions), classes: num(b.classes),
+  todos: num(b.todos), imports: Array.isArray(b.imports) ? b.imports : [],
+  dependencies: Array.isArray(b.dependencies) ? b.dependencies.map(String) : [],
+  dependents: b.dependents ?? null,
+  authors: Array.isArray(b.authors) ? b.authors.length : num(b.authors),
+  additions: num(b.additions), deletions: num(b.deletions), churn: num(b.churn),
+  age_days: b.age_days == null ? null : num(b.age_days),
+  hotspot: clamp(num(b.hotspot), 0, 100), is_test: !!b.is_test,
+}));
+const buildingByPath = new Map(buildings.map((b) => [b.path, b]));
+/* Edge direction: source imports/depends on target. Fall back to the
+   per-building dependency lists when the top-level list is absent. */
+const edges = (Array.isArray(CITY && CITY.edges) && CITY.edges.length)
+  ? CITY.edges.filter((e) => e && buildingByPath.has(e.source) && buildingByPath.has(e.target)
+      && e.source !== e.target)
+  : buildings.flatMap((b) => b.dependencies
+      .filter((t) => buildingByPath.has(t) && t !== b.path)
+      .map((target) => ({ source: b.path, target })));
+const dependentsByPath = new Map();
+for (const e of edges) {
+  if (!dependentsByPath.has(e.target)) dependentsByPath.set(e.target, []);
+  if (!dependentsByPath.get(e.target).includes(e.source)) dependentsByPath.get(e.target).push(e.source);
+}
+const dependentsOf = (b) => Array.isArray(b.dependents)
+  ? b.dependents.map(String).filter((p) => buildingByPath.has(p))
+  : (dependentsByPath.get(b.path) || []);
+const dependenciesOf = (b) => {
+  const own = b.dependencies.filter((p) => buildingByPath.has(p) && p !== b.path);
+  return own.length ? [...new Set(own)]
+    : edges.filter((e) => e.source === b.path).map((e) => e.target);
+};
+
+// --- Shared state (declared early: several renderers read each other) -------
+const COLOR_MODES = ['recency', 'language', 'complexity', 'hotspots'];
+const COLOR_LABELS = { recency: 'Recency', language: 'Language',
+  complexity: 'Complexity', hotspots: 'Hotspots' };
+const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''));
+let colorMode = COLOR_MODES.includes(hashParams.get('color')) ? hashParams.get('color') : 'recency';
+let mode = ['day', 'dusk', 'night'].includes(hashParams.get('scene')) ? hashParams.get('scene') : 'night';
+const filters = { district: '', language: '', hideTests: hashParams.get('tests') === '0' };
+let hovered = null, pinned = null, minimapReady = false, visibleMeshes = [];
+
+function updateHash() {
+  const p = new URLSearchParams();
+  if (colorMode !== 'recency') p.set('color', colorMode);
+  if (mode !== 'night') p.set('scene', mode);
+  if (filters.district) p.set('district', filters.district);
+  if (filters.language) p.set('lang', filters.language);
+  if (filters.hideTests) p.set('tests', '0');
+  const next = p.toString() ? '#' + p.toString() : '';
+  if (next === location.hash) return;
+  try { history.replaceState(null, '', next || location.pathname + location.search); }
+  catch { location.hash = next; }  // some browsers refuse replaceState on file://
+}
+
+// --- Color modes -------------------------------------------------------------
+function hashStr(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+const LANGUAGE_COLORS = {
+  python: '#5b9bd5', javascript: '#e8c547', typescript: '#4f7fe0', html: '#e86a4a',
+  css: '#9b6dd6', scss: '#c46bb0', java: '#d97b4f', c: '#8aa0b8', 'c++': '#6e8fd0',
+  'c#': '#7ac74f', go: '#38bdd1', rust: '#d97a56', ruby: '#e05252', php: '#7b7fc4',
+  swift: '#f0713c', kotlin: '#a86fe0', shell: '#6fbf73', bash: '#6fbf73',
+  markdown: '#9aa8b8', json: '#c9a86a', yaml: '#c46b6b', toml: '#b08a5e',
+  sql: '#4fb0a5', r: '#5e8fd6', vue: '#42b883', svelte: '#ff6b35', dart: '#3aa9c9',
+  lua: '#5b6ee0', perl: '#4f9db8', haskell: '#8f7ac4', scala: '#d64f4f',
+  elixir: '#8a6fc9', erlang: '#c94f5e', julia: '#7a9e4f', dockerfile: '#4f8fd0',
+  text: '#7d8aa0', other: '#7d8aa0', unknown: '#7d8aa0',
+};
+function languageColor(name) {
+  const known = LANGUAGE_COLORS[String(name).toLowerCase()];
+  if (known) return known;
+  // Deterministic fallback: same language, same color, every render.
+  const c = new THREE.Color().setHSL((hashStr(String(name).toLowerCase()) % 360) / 360, 0.52, 0.6);
+  return '#' + c.getHexString();
+}
+const SCALES = {
+  complexity: [[0, '#2f6f7e'], [0.42, '#3b82f6'], [0.74, '#8b5cf6'], [1, '#e05299']],
+  hotspots: [[0, '#3d5a73'], [0.38, '#2ec4b6'], [0.65, '#ffb020'], [0.85, '#ff7a1a'], [1, '#ef4444']],
+};
+function scaleColor(t, stops) {
+  t = clamp(t, 0, 1);
+  for (let i = 1; i < stops.length; i++) {
+    if (t <= stops[i][0]) {
+      const [t0, c0] = stops[i - 1], [t1, c1] = stops[i];
+      const k = t1 === t0 ? 0 : (t - t0) / (t1 - t0);
+      return '#' + new THREE.Color(c0).lerp(new THREE.Color(c1), k).getHexString();
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+const maxComplexity = buildings.reduce((m, b) => Math.max(m, b.complexity), 0);
+function colorFor(b) {
+  if (colorMode === 'language') return languageColor(b.language);
+  // Square-root scale: one huge file shouldn't wash the whole city to the
+  // low end of the ramp (the legend says so).
+  if (colorMode === 'complexity')
+    return scaleColor(maxComplexity ? Math.sqrt(b.complexity / maxComplexity) : 0, SCALES.complexity);
+  if (colorMode === 'hotspots') return scaleColor(b.hotspot / 100, SCALES.hotspots);
+  return b.color;
+}
+const RECENCY_BUCKETS = [
+  ['#ffb020', '≤ 1 wk', 'changed in the last week'],
+  ['#ff7a1a', '≤ 1 mo', 'changed in the last month'],
+  ['#2ec4b6', '≤ 3 mo', 'changed in the last 3 months'],
+  ['#3b82f6', '≤ 1 yr', 'changed in the last year'],
+  ['#64748b', '> 1 yr', 'changed over a year ago'],
+];
+function languageTotals() {
+  if (Array.isArray(repo.languages) && repo.languages.length)
+    return repo.languages.map((l) => ({ name: l.name || 'Unknown',
+      files: num(l.files), lines: num(l.lines) })).sort((a, b) => b.lines - a.lines);
+  const by = new Map();
+  for (const b of buildings) {
+    const row = by.get(b.language) || { name: b.language, files: 0, lines: 0 };
+    row.files++; row.lines += b.lines; by.set(b.language, row);
+  }
+  return [...by.values()].sort((a, b) => b.lines - a.lines);
+}
+function renderLegend() {
+  const el = document.getElementById('legend');
+  if (!buildings.length) { el.innerHTML = '<span class="lchip">No files in this city</span>'; return; }
+  if (colorMode === 'recency') {
+    const counts = {};
+    for (const b of buildings) counts[b.color] = (counts[b.color] || 0) + 1;
+    el.innerHTML = RECENCY_BUCKETS.map(([c, short, full]) =>
+      `<span class="lchip" title="${esc(full)}"><i class="dot" style="--c:${c}"></i>` +
+      `<b>${fmt(counts[c] || 0)}</b> ${esc(short)}</span>`).join('');
+  } else if (colorMode === 'language') {
+    const langs = [...languageTotals()].sort((a, b) => b.files - a.files);
+    el.innerHTML = langs.slice(0, 6).map((l) =>
+      `<span class="lchip"><i class="dot" style="--c:${languageColor(l.name)}"></i>` +
+      `<b>${fmt(l.files)}</b><span class="name">${esc(l.name)}</span></span>`).join('') +
+      (langs.length > 6 ? `<span class="lchip">+${langs.length - 6} more</span>` : '');
+  } else {
+    const stops = SCALES[colorMode];
+    const gradient = stops.map(([t, c]) => `${c} ${Math.round(t * 100)}%`).join(', ');
+    const isHot = colorMode === 'hotspots';
+    el.innerHTML = `<div class="scale"><div class="scaleBar" ` +
+      `style="background:linear-gradient(90deg, ${gradient})"></div>` +
+      `<div class="scaleEnds"><span>0</span>` +
+      `<span class="mid">${isHot ? 'hotspot score' : 'complexity · √ scale'}</span>` +
+      `<span>${isHot ? '100' : fmt(maxComplexity)}</span></div></div>`;
+  }
+}
+
+// --- HUD text -----------------------------------------------------------------
+document.getElementById('chips').innerHTML = [
+  [repo.files ?? buildings.length, 'files'], [repo.lines, 'lines'],
+  [repo.districts ?? districts.length, 'districts'],
+].map(([n, label]) => `<div class="stat"><b>${fmt(n)}</b><span>${label}</span></div>`).join('');
 {
+  const bits = [];
+  if (repo.avg_lines != null) bits.push(`<b>${fmt(repo.avg_lines)}</b> avg lines/file`);
+  const todos = repo.todos ?? buildings.reduce((s, b) => s + b.todos, 0);
+  if (todos) bits.push(`<b>${fmt(todos)}</b> TODOs`);
+  const testFiles = repo.test_files ?? buildings.filter((b) => b.is_test).length;
+  if (buildings.length && testFiles)
+    bits.push(`<b>${Math.round((testFiles / buildings.length) * 100)}%</b> tests`);
+  if (edges.length) bits.push(`<b>${fmt(edges.length)}</b> dependencies`);
+  document.getElementById('hudMeta').innerHTML = bits.join(' &nbsp;·&nbsp; ');
   const rows = [];
   if (repo.tallest) rows.push(
-    `<div><span class="lbl">Tallest</span><span class="mono">${esc(repo.tallest.path)}</span> (${fmt(repo.tallest.lines)} lines)</div>`);
+    `<div class="row"><span class="lbl">Tallest</span>` +
+    `<span class="mono" title="${esc(repo.tallest.path)}">${esc(repo.tallest.path)}</span>` +
+    `<span class="tail">${fmt(repo.tallest.lines)}</span></div>`);
   if (repo.most_recent) rows.push(
-    `<div><span class="lbl">Freshest</span><span class="mono">${esc(repo.most_recent.path)}</span></div>`);
+    `<div class="row"><span class="lbl">Freshest</span>` +
+    `<span class="mono" title="${esc(repo.most_recent.path)}">${esc(repo.most_recent.path)}</span></div>`);
   document.getElementById('superlatives').innerHTML = rows.join('');
 }
-const LEGEND = [
-  ['#FFB020', 'last week'], ['#FF7A1A', 'last month'], ['#2EC4B6', 'last 3 months'],
-  ['#3B82F6', 'last year'], ['#64748B', 'over a year ago'],
-];
-const bucketCounts = {};
-for (const b of buildings) bucketCounts[b.color] = (bucketCounts[b.color] || 0) + 1;
-document.getElementById('legend').innerHTML = LEGEND.map(([c, label]) =>
-  `<span class="lchip"><i class="dot" style="--c:${c}"></i><b>${fmt(bucketCounts[c] || 0)}</b> changed in the ${label}</span>`).join('');
 
-// --- Scene ----------------------------------------------------------------
+// --- Scene --------------------------------------------------------------------
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1120);
 scene.fog = new THREE.Fog(0x0b1120, 200, 600);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 3000);
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+/* preserveDrawingBuffer costs a little performance but is what makes the
+   PNG snapshot reliable instead of occasionally exporting a blank frame. */
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 document.getElementById('app').appendChild(renderer.domElement);
@@ -334,7 +658,6 @@ const meshByPath = new Map();
 const labels = [];
 let maxX = 0, maxZ = 0;
 
-// District ground plates + floating labels.
 function makeLabel(text) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -346,24 +669,31 @@ function makeLabel(text) {
   c2.fillStyle = '#e2e8f0'; c2.fillText(text, 20, 44);
   const tex = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  sprite.scale.set(w / 12, 64 / 12, 1);
+  sprite.scale.set(w / 30, 64 / 30, 1);
   return sprite;
 }
-let maxH = 0;
-for (const b of buildings) maxH = Math.max(maxH, b.h || 0);
+const maxH = buildings.reduce((m, b) => Math.max(m, b.h), 0);
 for (const d of districts) {
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(d.width + 4, 0.4, d.depth + 4), groundMat);
-  plate.position.set(d.x + d.width / 2, -0.2, d.depth / 2);
+  const dz = num(d.z), dx = num(d.x), dw = num(d.width), dd = num(d.depth);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(dw + 4, 0.4, dd + 4), groundMat);
+  plate.position.set(dx + dw / 2, -0.2, dz + dd / 2);
   scene.add(plate);
-  const label = makeLabel(d.name);
-  label.position.set(d.x + d.width / 2, maxH + 8, d.depth / 2);
+  const label = makeLabel(String(d.name ?? ''));
+  // Above this district's own tallest tower, not the global skyline, so
+  // labels in low districts don't float far away from what they name.
+  const districtH = buildings.reduce(
+    (m, b) => (b.district === d.name ? Math.max(m, b.h) : m), 0);
+  label.position.set(dx + dw / 2, districtH + 5, dz + dd / 2);
   scene.add(label);
   labels.push(label);
-  maxX = Math.max(maxX, d.x + d.width);
-  maxZ = Math.max(maxZ, d.depth);
+  maxX = Math.max(maxX, dx + dw);
+  maxZ = Math.max(maxZ, dz + dd);
+}
+for (const b of buildings) {  // districts may be absent in old/hand-made JSON
+  maxX = Math.max(maxX, b.x + b.w);
+  maxZ = Math.max(maxZ, b.z + b.d);
 }
 
-// Street grid across the whole city (rebuilt when the scene mode changes).
 function buildGrid(centerColor, gridColor) {
   const g = new THREE.GridHelper(Math.max(maxX, maxZ) + 60, 48, centerColor, gridColor);
   g.position.set(maxX / 2, 0.05, maxZ / 2);
@@ -372,38 +702,36 @@ function buildGrid(centerColor, gridColor) {
 let grid = buildGrid(0x334155, 0x1e293b);
 scene.add(grid);
 
-// Buildings.
 for (const b of buildings) {
-  const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
-  const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(b.color) });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(b.x + b.w / 2, b.h / 2, b.z + b.d / 2);
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(b.w, Math.max(b.h, 0.2), b.d),
+    new THREE.MeshLambertMaterial({ color: new THREE.Color(colorFor(b)) }));
+  mesh.position.set(b.x + b.w / 2, Math.max(b.h, 0.2) / 2, b.z + b.d / 2);
   mesh.userData.building = b;
   scene.add(mesh);
   meshes.push(mesh);
   meshByPath.set(b.path, mesh);
 }
+visibleMeshes = meshes.slice();
 
-// Lit windows: one InstancedMesh for the whole city, so thousands of
-// windows still cost a single draw call. Recently changed files glow.
-function hashStr(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
+/* Lit windows: one InstancedMesh for the whole city, so thousands of
+   windows still cost a single draw call. Lit probability stays recency-
+   based in every color mode — windows mean "someone was here lately".
+   Each spot remembers its building so filtering can scale that building's
+   instances to zero instead of leaving windows floating in mid-air. */
 const winSpots = [];
 for (const b of buildings) {
   if (b.h < 3) continue;
   const cols = Math.max(1, Math.floor(b.w / 0.9));
   const rows = Math.min(14, Math.max(1, Math.floor((b.h - 1) / 2.2)));
-  const litProb = b.color === '#FFB020' ? 0.7 : b.color === '#FF7A1A' ? 0.5
-    : b.color === '#2EC4B6' ? 0.3 : 0.15;
+  const litProb = b.color === '#ffb020' ? 0.7 : b.color === '#ff7a1a' ? 0.5
+    : b.color === '#2ec4b6' ? 0.3 : 0.15;
   for (let r = 0; r < rows; r++) {
     const y = 1.2 + r * 2.2;
     if (y > b.h - 0.6) continue;
     for (let c = 0; c < cols; c++) {
       winSpots.push({
-        x: b.x + (c + 0.5) * (b.w / cols), y, z: b.z + b.d + 0.06,
+        path: b.path, x: b.x + (c + 0.5) * (b.w / cols), y, z: b.z + b.d + 0.06,
         lit: (hashStr(b.path + r + ':' + c) % 100) / 100 < litProb,
       });
     }
@@ -413,13 +741,15 @@ const winMesh = new THREE.InstancedMesh(
   new THREE.PlaneGeometry(0.5, 0.7),
   new THREE.MeshBasicMaterial({ toneMapped: false }),
   winSpots.length);
-{
+function layoutWindows(shownPaths) {
   const m4 = new THREE.Matrix4();
-  winSpots.forEach((p, i) => {
-    m4.makeTranslation(p.x, p.y, p.z);
-    winMesh.setMatrixAt(i, m4);
-  });
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  winSpots.forEach((p, i) =>
+    winMesh.setMatrixAt(i, !shownPaths || shownPaths.has(p.path)
+      ? m4.makeTranslation(p.x, p.y, p.z) : zero));
+  winMesh.instanceMatrix.needsUpdate = true;
 }
+layoutWindows(null);
 if (winSpots.length) scene.add(winMesh);
 function paintWindows(litColor, unlitColor) {
   const col = new THREE.Color();
@@ -429,22 +759,22 @@ function paintWindows(litColor, unlitColor) {
 
 // Rooftop antennas + pulsing red beacons on the tallest 5% of buildings.
 const beacons = [];
-const tallest = [...buildings].sort((a, b) => b.h - a.h)
-  .slice(0, Math.max(1, Math.floor(buildings.length * 0.05)));
-tallest.forEach((b, i) => {
-  const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
-  const antenna = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.08, 0.08, 4, 6),
-    new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
-  antenna.position.set(cx, b.h + 2, cz);
-  scene.add(antenna);
-  const beacon = new THREE.Mesh(
-    new THREE.SphereGeometry(0.35, 8, 8),
-    new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 }));
-  beacon.position.set(cx, b.h + 4.2, cz);
-  scene.add(beacon);
-  beacons.push({ mesh: beacon, phase: i * 1.37 });
-});
+[...buildings].sort((a, b) => b.h - a.h)
+  .slice(0, buildings.length ? Math.max(1, Math.floor(buildings.length * 0.05)) : 0)
+  .forEach((b, i) => {
+    const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
+    const antenna = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.08, 4, 6),
+      new THREE.MeshBasicMaterial({ color: 0x94a3b8 }));
+    antenna.position.set(cx, b.h + 2, cz);
+    scene.add(antenna);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 }));
+    beacon.position.set(cx, b.h + 4.2, cz);
+    scene.add(beacon);
+    beacons.push({ mesh: beacon, antenna, path: b.path, phase: i * 1.37 });
+  });
 
 // Starfield: cheap points on a dome, faded in and out by scene mode.
 const starGeo = new THREE.BufferGeometry();
@@ -453,9 +783,8 @@ const starGeo = new THREE.BufferGeometry();
   for (let i = 0; i < N; i++) {
     const r = 1000 + Math.random() * 500;
     const theta = Math.random() * Math.PI * 2;
-    const y = 60 + Math.random() * 900;
     pos[i * 3] = maxX / 2 + Math.cos(theta) * r;
-    pos[i * 3 + 1] = y;
+    pos[i * 3 + 1] = 60 + Math.random() * 900;
     pos[i * 3 + 2] = maxZ / 2 + Math.sin(theta) * r;
   }
   starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -465,17 +794,23 @@ const starMat = new THREE.PointsMaterial({ color: 0xcfe4ff, size: 1.8, sizeAtten
 const stars = new THREE.Points(starGeo, starMat);
 scene.add(stars);
 
-// Lights + camera.
 const ambient = new THREE.AmbientLight(0xffffff, 0.75);
 scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xffffff, 1.2);
 sun.position.set(maxX / 2, 120, -80);
 scene.add(sun);
-camera.position.set(maxX / 2, Math.max(maxX, maxZ) * 0.7, maxZ + 90);
-controls.target.set(maxX / 2, 0, maxZ / 2);
+// Frame the whole city, towers and labels included, from a three-quarter
+// angle. Distance grows with whichever is biggest: width, depth, or height.
+{
+  const span = Math.max(maxX, maxZ * 1.6, maxH * 2.2, 40);
+  const dist = span * 1.02 + 14;
+  controls.target.set(maxX / 2, maxH * 0.28, maxZ / 2);
+  camera.position.set(
+    maxX / 2 - dist * 0.38, maxH * 0.28 + dist * 0.5, maxZ / 2 + dist * 0.82);
+}
 controls.update();
 
-// --- Scene modes ------------------------------------------------------------
+// --- Scene modes --------------------------------------------------------------
 const MODES = {
   night: { bg: 0x0b1120, fog: [200, 600], ambColor: 0xffffff, amb: 0.75,
     sunColor: 0xffffff, sun: 1.2, sunPos: [maxX / 2, 120, -80], ground: 0x1e293b,
@@ -487,8 +822,8 @@ const MODES = {
     sunColor: 0xfff6e0, sun: 1.55, sunPos: [maxX / 2, 220, 70], ground: 0x77879c,
     gridC: 0xdde8f5, grid: 0x93a7bf, winLit: 0xf2e3ae, winUnlit: 0xd7e1ee, stars: 0 },
 };
-let mode = 'night';
 function applyMode(name) {
+  if (!MODES[name]) return;
   mode = name;
   const m = MODES[name];
   scene.background.setHex(m.bg);
@@ -506,60 +841,70 @@ function applyMode(name) {
   paintWindows(m.winLit, m.winUnlit);
   starMat.opacity = m.stars;
   stars.visible = m.stars > 0;
-  document.querySelectorAll('#modeSeg button').forEach(b => {
+  document.querySelectorAll('#modeSeg button').forEach((b) => {
     const on = b.dataset.mode === name;
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
   });
+  updateHash();
+  refreshStatus();
 }
 document.getElementById('modeSeg').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-mode]');
   if (btn) applyMode(btn.dataset.mode);
 });
-applyMode('night');
 
-// --- Control toggles --------------------------------------------------------
-const btnOrbit = document.getElementById('btnOrbit');
-btnOrbit.addEventListener('click', () => {
-  controls.autoRotate = !controls.autoRotate;
-  btnOrbit.classList.toggle('on', controls.autoRotate);
-  btnOrbit.setAttribute('aria-pressed', String(controls.autoRotate));
-});
-const btnLabels = document.getElementById('btnLabels');
-btnLabels.addEventListener('click', () => {
-  const on = !btnLabels.classList.contains('on');
-  btnLabels.classList.toggle('on', on);
-  btnLabels.setAttribute('aria-pressed', String(on));
-  labels.forEach(l => { l.visible = on; });
-});
-const btnWindows = document.getElementById('btnWindows');
-btnWindows.addEventListener('click', () => {
-  const on = !btnWindows.classList.contains('on');
-  btnWindows.classList.toggle('on', on);
-  btnWindows.setAttribute('aria-pressed', String(on));
-  winMesh.visible = on;
+// --- Color mode switching ------------------------------------------------------
+function applyColorMode(name) {
+  if (!COLOR_MODES.includes(name)) return;
+  colorMode = name;
+  for (const mesh of meshes) mesh.material.color.set(colorFor(mesh.userData.building));
+  document.querySelectorAll('#colorSeg button').forEach((b) => {
+    const on = b.dataset.color === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  renderLegend();
+  if (minimapReady) drawMinimap();
+  if (pinned) renderCard(pinned.userData.building);  // card dot follows the mode
+  updateHash();
+  refreshStatus();
+}
+document.getElementById('colorSeg').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-color]');
+  if (btn) applyColorMode(btn.dataset.color);
 });
 
-// --- Status bar ---------------------------------------------------------------
-// Live summary of the scene: mode, city size, and toggle states. Refreshed
-// after any control-bar click (the specific handler runs first) and after
-// keyboard shortcuts, so it never disagrees with the scene.
+// --- Status bar -----------------------------------------------------------------
 const statusEl = document.getElementById('status');
 function refreshStatus() {
-  const modeLabel = mode.charAt(0).toUpperCase() + mode.slice(1);
   statusEl.innerHTML =
-    `<span><b>${esc(modeLabel)}</b></span><span class="sep">&middot;</span>` +
-    `<span>${fmt(buildings.length)} buildings</span><span class="sep">&middot;</span>` +
-    `<span>${fmt(districts.length)} districts</span><span class="sep">&middot;</span>` +
-    `<span>orbit ${controls.autoRotate ? 'on' : 'off'}</span><span class="sep">&middot;</span>` +
-    `<span>labels ${btnLabels.classList.contains('on') ? 'on' : 'off'}</span><span class="sep">&middot;</span>` +
-    `<span>windows ${btnWindows.classList.contains('on') ? 'on' : 'off'}</span>`;
+    `<span><b>${esc(mode[0].toUpperCase() + mode.slice(1))}</b></span><span class="sep">·</span>` +
+    `<span>${esc(COLOR_LABELS[colorMode])}</span><span class="sep">·</span>` +
+    `<span>${fmt(visibleMeshes.length)} of ${fmt(buildings.length)} buildings</span>`;
 }
-document.getElementById('btnReset').addEventListener('click', resetView);
-document.getElementById('controlsBar').addEventListener('click', () => refreshStatus());
-refreshStatus();
 
-// --- HUD collapse + About ---------------------------------------------------
+// --- Control toggles --------------------------------------------------------------
+function bindToggle(id, onChange) {
+  const btn = document.getElementById(id);
+  btn.addEventListener('click', () => {
+    const on = !btn.classList.contains('on');
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    onChange(on);
+  });
+  return btn;
+}
+const btnOrbit = bindToggle('btnOrbit', (on) => { controls.autoRotate = on; });
+if (reducedMotion) {
+  btnOrbit.disabled = true;
+  btnOrbit.title = 'Auto-orbit is off because your system asks for reduced motion';
+}
+const btnLabels = bindToggle('btnLabels', (on) => labels.forEach((l) => { l.visible = on; }));
+const btnWindows = bindToggle('btnWindows', (on) => { winMesh.visible = on; });
+const insightsEl = document.getElementById('insights');
+const btnInsights = bindToggle('btnInsights', (on) => insightsEl.classList.toggle('show', on));
+
 const collapseBtn = document.getElementById('collapseBtn');
 collapseBtn.addEventListener('click', () => {
   const hud = document.getElementById('hud');
@@ -573,31 +918,185 @@ aboutBtn.addEventListener('click', () => {
   aboutBtn.setAttribute('aria-expanded', String(aboutBtn.classList.contains('open')));
 });
 
-// --- Highlight, pin, detail card ---------------------------------------------
+// --- Export -----------------------------------------------------------------------
+function download(href, name) {
+  const a = document.createElement('a');
+  a.href = href; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+const fileStem = (document.title || 'repocity').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '')
+  || 'repocity';
+document.getElementById('btnPng').addEventListener('click', () => {
+  renderer.render(scene, camera);  // fresh frame, then read it back
+  download(renderer.domElement.toDataURL('image/png'), fileStem + '.png');
+});
+document.getElementById('btnData').addEventListener('click', () => {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(CITY, null, 2)], { type: 'application/json' }));
+  download(url, fileStem + '.json');
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+});
+
+// --- Filters ------------------------------------------------------------------------
+const districtFilter = document.getElementById('districtFilter');
+const languageFilter = document.getElementById('languageFilter');
+const hideTestsBox = document.getElementById('hideTests');
+function fillSelect(select, allLabel, values) {
+  select.replaceChildren();
+  for (const [value, label] of [['', allLabel], ...values.map((v) => [v, v])]) {
+    const opt = document.createElement('option');
+    opt.value = value; opt.textContent = label;  // textContent: repo names stay inert
+    select.appendChild(opt);
+  }
+}
+fillSelect(districtFilter, 'All districts',
+  [...new Set([...districts.map((d) => String(d.name ?? '')),
+    ...buildings.map((b) => b.district)])].filter(Boolean).sort());
+fillSelect(languageFilter, 'All languages',
+  [...new Set(buildings.map((b) => b.language))].sort());
+// Only restore hash filters that still exist in this city.
+if ([...districtFilter.options].some((o) => o.value === hashParams.get('district')))
+  filters.district = hashParams.get('district') || '';
+if ([...languageFilter.options].some((o) => o.value === hashParams.get('lang')))
+  filters.language = hashParams.get('lang') || '';
+districtFilter.value = filters.district;
+languageFilter.value = filters.language;
+hideTestsBox.checked = filters.hideTests;
+
+const matchesFilters = (b) => (!filters.district || b.district === filters.district)
+  && (!filters.language || b.language === filters.language)
+  && (!filters.hideTests || !b.is_test);
+function applyFilters() {
+  visibleMeshes = [];
+  const shown = new Set();
+  for (const mesh of meshes) {
+    const on = matchesFilters(mesh.userData.building);
+    mesh.visible = on;
+    if (on) { visibleMeshes.push(mesh); shown.add(mesh.userData.building.path); }
+  }
+  layoutWindows(shown);  // no floating windows, no orphan beacons
+  for (const bc of beacons) bc.mesh.visible = bc.antenna.visible = shown.has(bc.path);
+  if (hovered && !hovered.visible) { hovered = null; refreshHighlight(); }
+  if (pinned && !pinned.visible) pin(null);
+  const active = filters.district || filters.language || filters.hideTests;
+  document.getElementById('fileCount').textContent =
+    `${fmt(visibleMeshes.length)} of ${fmt(buildings.length)} files`;
+  document.getElementById('clearFilters').classList.toggle('show', !!active);
+  if (minimapReady) drawMinimap();
+  updateHash();
+  refreshStatus();
+}
+function clearFilters() {
+  filters.district = ''; filters.language = ''; filters.hideTests = false;
+  districtFilter.value = ''; languageFilter.value = ''; hideTestsBox.checked = false;
+  applyFilters();
+}
+districtFilter.addEventListener('change', () => { filters.district = districtFilter.value; applyFilters(); });
+languageFilter.addEventListener('change', () => { filters.language = languageFilter.value; applyFilters(); });
+hideTestsBox.addEventListener('change', () => { filters.hideTests = hideTestsBox.checked; applyFilters(); });
+document.getElementById('clearFilters').addEventListener('click', clearFilters);
+
+// --- Highlight (O(1): only the meshes that were lit get touched) ---------------------
+let highlighted = new Set();
+function refreshHighlight() {
+  for (const m of highlighted)
+    if (m !== pinned && m !== hovered) m.material.emissive.setHex(0x000000);
+  if (hovered && hovered !== pinned) hovered.material.emissive.setHex(0x334155);
+  if (pinned) pinned.material.emissive.setHex(0x51617d);
+  highlighted = new Set([pinned, hovered].filter(Boolean));
+}
+
+// --- Dependency arcs -------------------------------------------------------------------
+let arcGroup = null;
+function clearArcs() {
+  if (!arcGroup) return;
+  arcGroup.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  scene.remove(arcGroup);
+  arcGroup = null;
+}
+function drawArcs(b) {
+  clearArcs();
+  const from = meshByPath.get(b.path);
+  if (!from) return;
+  arcGroup = new THREE.Group();
+  const start = new THREE.Vector3(from.position.x, Math.max(b.h, 1) + 0.6, from.position.z);
+  const add = (paths, color) => {
+    for (const path of paths.slice(0, 40)) {  // cap: a hub file can have hundreds
+      const target = meshByPath.get(path);
+      if (!target || !target.visible) continue;  // filtered-out files get no arc
+      const tb = target.userData.building;
+      const end = new THREE.Vector3(target.position.x, Math.max(tb.h, 1) + 0.6, target.position.z);
+      const lift = 6 + start.distanceTo(end) * 0.22;
+      const mid = start.clone().add(end).multiplyScalar(0.5);
+      mid.y = Math.max(start.y, end.y) + lift;
+      const points = new THREE.QuadraticBezierCurve3(start, mid, end).getPoints(28);
+      arcGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points),
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.78 })));
+    }
+  };
+  add(dependenciesOf(b), 0x38bdf8);   // cyan: this file depends on…
+  add(dependentsOf(b), 0xc084fc);     // violet: …these depend on this file
+  if (arcGroup.children.length) scene.add(arcGroup); else arcGroup = null;
+}
+
+// --- Detail card --------------------------------------------------------------------------
 const card = document.getElementById('card');
 const copyBtn = document.getElementById('copyBtn');
 let copyResetTimer = 0;
-let hovered = null, pinned = null;
-function refreshHighlight() {
-  for (const m of meshes) {
-    if (m === pinned) m.material.emissive.setHex(0x51617d);
-    else if (m === hovered) m.material.emissive.setHex(0x334155);
-    else m.material.emissive.setHex(0x000000);
-  }
+const fileLink = (path, tail = '') =>
+  `<button type="button" class="fileLink" data-path="${esc(path)}" title="${esc(path)}">` +
+  `<span class="p">${esc(path)}</span>${tail}</button>`;
+function renderCard(b) {
+  const deps = dependenciesOf(b), dependents = dependentsOf(b);
+  const dependentCount = Array.isArray(b.dependents) || b.dependents == null
+    ? dependents.length : num(b.dependents);
+  const age = b.age_days == null ? '' : ` · ${fmt(b.age_days)}d ago`;
+  const rows = [
+    ['Code', `${fmt(b.functions)} functions · ${fmt(b.classes)} classes` +
+      (b.todos ? ` · ${fmt(b.todos)} TODOs` : '')],
+    ['Churn', `<span class="plus">+${fmt(b.additions)}</span> ` +
+      `<span class="minus">−${fmt(b.deletions)}</span>` +
+      (b.churn ? ` · ${fmt(b.churn)} total` : '')],
+    ['Authors', fmt(b.authors)],
+    ['Last change', esc((b.last_commit || 'unknown') + age)],
+    ['Recency', `<i class="dot" style="--c:${esc(b.color)};display:inline-block;` +
+      `margin-right:6px;vertical-align:-1px"></i>${esc(b.recency)}`],
+  ];
+  if (b.comment_lines || b.blank_lines)
+    rows.splice(1, 0, ['Comments', `${fmt(b.comment_lines)} · ${fmt(b.blank_lines)} blank`]);
+  document.getElementById('cardBody').innerHTML =
+    `<div id="cardPath">${esc(b.path)}</div>` +
+    `<div id="cardSub"><i class="dot" style="--c:${colorFor(b)}"></i>` +
+    `<span>${esc(b.language)}</span><span>·</span><span>${esc(b.district)} district</span>` +
+    (b.is_test ? '<span class="badge">Test</span>' : '') + `</div>` +
+    `<div class="cardTiles">` +
+    [[b.lines, 'lines'], [b.commits, 'commits'], [b.complexity, 'complexity']]
+      .map(([n, l]) => `<div class="tile"><b>${fmt(n)}</b><span>${l}</span></div>`).join('') +
+    `</div>` +
+    `<div class="meterHead"><span class="eyebrow">Hotspot</span><b>${fmt(Math.round(b.hotspot))} / 100</b></div>` +
+    `<div class="meter" role="img" aria-label="Hotspot score ${Math.round(b.hotspot)} of 100">` +
+    `<i style="width:${clamp(b.hotspot, 0, 100)}%"></i></div>` +
+    `<dl id="cardGrid">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` +
+    ((deps.length || dependentCount)
+      ? `<div class="depHead"><span class="eyebrow">Dependencies ${fmt(deps.length)} · ` +
+        `dependents ${fmt(dependentCount)}</span></div>` +
+        `<div class="depHead" style="margin-top:5px">` +
+        `<span class="arcKey"><i style="--c:#38bdf8"></i>depends on</span>` +
+        `<span class="arcKey"><i style="--c:#c084fc"></i>depended on by</span></div>` +
+        `<div class="depList">${deps.slice(0, 6).map((p) => fileLink(p)).join('')}` +
+        (deps.length > 6
+          ? `<div class="emptyNote" style="padding:3px 0 0">+${deps.length - 6} more</div>` : '') +
+        `</div>`
+      : `<div class="depHead"><span class="eyebrow">No local dependencies</span></div>`);
 }
 function pin(mesh) {
   pinned = mesh;
   clearTimeout(copyResetTimer);
   copyBtn.textContent = 'Copy path';
-  if (!mesh) { card.classList.remove('show'); refreshHighlight(); return; }
-  const b = mesh.userData.building;
-  document.getElementById('cardPath').textContent = b.path;
-  document.getElementById('cardDistrict').textContent = b.district;
-  document.getElementById('cardLines').textContent = fmt(b.lines);
-  document.getElementById('cardCommits').textContent = fmt(b.commits);
-  document.getElementById('cardLast').textContent = b.last_commit || 'unknown';
-  document.getElementById('cardRecency').innerHTML =
-    `<i class="dot" style="--c:${esc(b.color)}"></i>${esc(b.recency)}`;
+  if (!mesh) { card.classList.remove('show'); clearArcs(); refreshHighlight(); return; }
+  renderCard(mesh.userData.building);
+  drawArcs(mesh.userData.building);
   card.classList.add('show');
   refreshHighlight();
 }
@@ -616,15 +1115,86 @@ copyBtn.addEventListener('click', async () => {
   copyResetTimer = setTimeout(() => { copyBtn.textContent = 'Copy path'; }, 1400);
 });
 
-// --- Smooth camera flight -----------------------------------------------------
-// Home view, captured once the opening framing is set.
+// --- Insights --------------------------------------------------------------------------------
+function renderInsights() {
+  if (!buildings.length) {
+    insightsEl.innerHTML = '<h2>Insights</h2><p class="emptyNote">This city has no files yet.</p>';
+    return;
+  }
+  const langs = languageTotals();
+  const totalLines = langs.reduce((s, l) => s + l.lines, 0) || 1;
+  const hotspots = (Array.isArray(repo.hotspots) && repo.hotspots.length
+    ? repo.hotspots : [...buildings].sort((a, b) => b.hotspot - a.hotspot).slice(0, 5))
+    .filter((h) => h && buildingByPath.has(h.path));
+  const mostComplex = repo.most_complex
+    || [...buildings].sort((a, b) => b.complexity - a.complexity)[0];
+  const mostChanged = repo.most_changed
+    || [...buildings].sort((a, b) => b.commits - a.commits)[0];
+  const testFiles = repo.test_files ?? buildings.filter((b) => b.is_test).length;
+  const testLines = repo.test_lines
+    ?? buildings.filter((b) => b.is_test).reduce((s, b) => s + b.lines, 0);
+  const tiles = [
+    [`${Math.round((testFiles / buildings.length) * 100)}%`,
+      `tests · ${fmt(testFiles)} files, ${fmt(testLines)} lines`],
+    [fmt(repo.todos ?? buildings.reduce((s, b) => s + b.todos, 0)), 'TODOs'],
+    [fmt(repo.dependency_edges ?? edges.length), 'dependency edges'],
+    [fmt(repo.total_complexity ?? buildings.reduce((s, b) => s + b.complexity, 0)), 'total complexity'],
+  ];
+  const superlative = (label, item, tail) => (item && buildingByPath.has(item.path))
+    ? `<h3>${label}</h3>${fileLink(item.path, `<span class="n">${esc(tail)}</span>`)}` : '';
+  insightsEl.innerHTML =
+    `<h2>Insights</h2><h3>Languages by lines</h3>` +
+    langs.slice(0, 7).map((l) => {
+      const pct = (l.lines / totalLines) * 100;
+      return `<div class="langRow"><i class="dot" style="--c:${languageColor(l.name)}"></i>` +
+        `<span class="name" title="${esc(l.name)}">${esc(l.name)}</span>` +
+        `<span class="val">${pct < 1 ? '<1' : Math.round(pct)}% · ${fmt(l.files)} files</span>` +
+        `<span class="langBar"><i style="--c:${languageColor(l.name)};width:${clamp(pct, 1.5, 100)}%"></i></span></div>`;
+    }).join('') +
+    (hotspots.length
+      ? `<h3>Top hotspots</h3>` + hotspots.map((h) => {
+          const b = buildingByPath.get(h.path);
+          return fileLink(h.path,
+            `<span class="n">${fmt(h.lines ?? b.lines)} ln · ${fmt(h.commits ?? b.commits)} commits</span>` +
+            `<span class="score" style="--c:${scaleColor(num(h.hotspot ?? b.hotspot) / 100, SCALES.hotspots)}">` +
+            `${Math.round(num(h.hotspot ?? b.hotspot))}</span>`);
+        }).join('')
+      : '') +
+    superlative('Most complex', mostComplex,
+      mostComplex ? `${fmt(mostComplex.complexity)} complexity` : '') +
+    superlative('Most changed', mostChanged,
+      mostChanged ? `${fmt(mostChanged.commits)} commits · ${fmt(mostChanged.churn)} churn` : '') +
+    `<h3>At a glance</h3><div class="insightGrid">` +
+    tiles.map(([v, l]) => `<div class="tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('') +
+    `</div>`;
+}
+renderInsights();
+
+/* One delegated handler for every clickable file row (insights + card
+   dependencies). Selecting a file the filters are hiding clears the
+   filters first — flying to an invisible building helps nobody. */
+function goToPath(path) {
+  const mesh = meshByPath.get(path);
+  if (!mesh) return;
+  if (!mesh.visible) clearFilters();
+  pin(mesh);
+  flyTo(mesh);
+}
+for (const root of [insightsEl, card]) {
+  root.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-path]');
+    if (el) goToPath(el.dataset.path);
+  });
+}
+
+// --- Smooth camera flight -----------------------------------------------------------------------
 const homeTarget = controls.target.clone();
 const homePos = camera.position.clone();
 let flight = null;
 const easeInOut = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 function flyToPos(toT, toC, dur = 1200) {
   flight = {
-    t0: performance.now(), dur,
+    t0: performance.now(), dur: reducedMotion ? Math.min(dur, 150) : dur,
     fromT: controls.target.clone(), toT: toT.clone(),
     fromC: camera.position.clone(), toC: toC.clone(),
   };
@@ -636,9 +1206,10 @@ function flyTo(mesh, dur = 1200) {
   flyToPos(target, new THREE.Vector3(target.x + off, target.y + off * 0.85 + 10, target.z + off), dur);
 }
 function resetView() { pin(null); flyToPos(homeTarget, homePos); }
-// Cancel on pointerdown in the capture phase, before OrbitControls sees
-// the event: otherwise controls (disabled mid-flight) swallow the first
-// drag after an interrupted flight.
+document.getElementById('btnReset').addEventListener('click', resetView);
+/* Cancel on pointerdown in the capture phase, before OrbitControls sees
+   the event: otherwise controls (disabled mid-flight) swallow the first
+   drag after an interrupted flight. */
 addEventListener('pointerdown', (e) => {
   if (flight && e.target === renderer.domElement) { flight = null; controls.enabled = true; }
 }, true);
@@ -646,18 +1217,67 @@ addEventListener('wheel', (e) => {
   if (flight && e.target === renderer.domElement) { flight = null; controls.enabled = true; }
 }, { capture: true, passive: true });
 
-// --- Hover tooltip ------------------------------------------------------------
+// --- Minimap ---------------------------------------------------------------------------------------
+const minimap = document.getElementById('minimap');
+const minimapWrap = document.getElementById('minimapWrap');
+let mapView = null;  // world -> canvas transform, kept for click inversion
+function drawMinimap() {
+  const ctx = minimap.getContext('2d');
+  const W = minimap.width, H = minimap.height, pad = 14;
+  const worldW = Math.max(maxX, 1), worldD = Math.max(maxZ, 1);
+  const scale = Math.min((W - pad * 2) / worldW, (H - pad * 2) / worldD);
+  const ox = (W - worldW * scale) / 2, oy = (H - worldD * scale) / 2;
+  mapView = { scale, ox, oy };
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(148, 163, 184, 0.13)';
+  for (const d of districts)
+    ctx.fillRect(ox + num(d.x) * scale, oy + num(d.z) * scale,
+      Math.max(2, num(d.width) * scale), Math.max(2, num(d.depth) * scale));
+  const shown = new Set(visibleMeshes.map((m) => m.userData.building.path));
+  for (const b of buildings) {
+    if (!shown.has(b.path)) continue;
+    ctx.fillStyle = colorFor(b);
+    ctx.fillRect(ox + b.x * scale, oy + b.z * scale,
+      Math.max(3, b.w * scale), Math.max(3, b.d * scale));
+  }
+  // Camera target: a ring, plus a tick toward where the camera sits.
+  const tx = clamp(ox + controls.target.x * scale, 6, W - 6);
+  const ty = clamp(oy + controls.target.z * scale, 6, H - 6);
+  const dx = camera.position.x - controls.target.x, dz = camera.position.z - controls.target.z;
+  const len = Math.hypot(dx, dz) || 1;
+  ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(tx, ty);
+  ctx.lineTo(tx + (dx / len) * 22, ty + (dz / len) * 22); ctx.stroke();
+  ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#e0f2fe';
+  ctx.beginPath(); ctx.arc(tx, ty, 3, 0, Math.PI * 2); ctx.fill();
+}
+minimap.addEventListener('click', (e) => {
+  if (!mapView) return;
+  const r = minimap.getBoundingClientRect();
+  const px = (e.clientX - r.left) * (minimap.width / r.width);
+  const py = (e.clientY - r.top) * (minimap.height / r.height);
+  const target = new THREE.Vector3(
+    clamp((px - mapView.ox) / mapView.scale, 0, Math.max(maxX, 1)), 0,
+    clamp((py - mapView.oy) / mapView.scale, 0, Math.max(maxZ, 1)));
+  // Keep the current viewing angle and distance; just move the city under it.
+  flyToPos(target, target.clone().add(camera.position.clone().sub(controls.target)), 900);
+});
+minimapReady = true;
+
+// --- Hover tooltip ------------------------------------------------------------------------------------
 const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 const tooltip = document.getElementById('tooltip');
 function pickAt(cx, cy) {
   mouse.set((cx / innerWidth) * 2 - 1, -(cy / innerHeight) * 2 + 1);
   raycaster.setFromCamera(mouse, camera);
-  const hit = raycaster.intersectObjects(meshes, false)[0];
+  const hit = raycaster.intersectObjects(visibleMeshes, false)[0];  // filtered out = not pickable
   return hit ? hit.object : null;
 }
-// Raycasting on every mousemove janks on big cities; stash the latest
-// pointer position and pick once per animation frame instead.
+/* Raycasting on every mousemove janks on big cities; stash the latest
+   pointer position and pick once per animation frame instead. */
 let pendingPick = null;
 addEventListener('mousemove', (e) => {
   if (e.target !== renderer.domElement) {
@@ -676,13 +1296,15 @@ function updateHover() {
   if (mesh) {
     const b = mesh.userData.building;
     const tallestLines = (repo.tallest && repo.tallest.lines) || 1;
-    const heightPct = Math.max(2, Math.round((b.lines / tallestLines) * 100));
+    const heightPct = clamp(Math.round((b.lines / tallestLines) * 100), 2, 100);
+    const extra = colorMode === 'complexity' ? ` · complexity ${fmt(b.complexity)}`
+      : colorMode === 'hotspots' ? ` · hotspot ${Math.round(b.hotspot)}/100` : '';
     tooltip.style.display = 'block';
     tooltip.style.left = Math.max(8, Math.min(x + 16, innerWidth - 336)) + 'px';
     tooltip.style.top = Math.max(8, Math.min(y + 16, innerHeight - 150)) + 'px';
     tooltip.innerHTML = `<b>${esc(b.path)}</b><br><span class="meta">` +
-      `<i class="dot" style="--c:${esc(b.color)}"></i>${esc(b.district)} district<br>` +
-      `${fmt(b.lines)} lines · ${fmt(b.commits)} commits<br>` +
+      `<i class="dot" style="--c:${colorFor(b)}"></i>${esc(b.language)} · ${esc(b.district)} district<br>` +
+      `${fmt(b.lines)} lines · ${fmt(b.commits)} commits${esc(extra)}<br>` +
       `last change: ${esc(b.last_commit || 'unknown')} · ${esc(b.recency)}</span>` +
       `<span class="tbar" title="${heightPct}% of the tallest file"><i style="width:${heightPct}%"></i></span>`;
   } else {
@@ -698,7 +1320,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   pin(pickAt(e.clientX, e.clientY));
 });
 
-// --- Search with suggestions ---------------------------------------------------
+// --- Search with suggestions ------------------------------------------------------------------------------
 const searchInput = document.getElementById('search');
 const suggBox = document.getElementById('suggestions');
 let suggItems = [], suggActive = -1, suggNoMatch = false;
@@ -708,20 +1330,17 @@ function closeSuggestions() {
   searchInput.setAttribute('aria-expanded', 'false');
 }
 function selectBuilding(b) {
-  const mesh = meshByPath.get(b.path);
-  if (!mesh) return;
-  pin(mesh);
-  flyTo(mesh);
+  if (!b) return;
+  goToPath(b.path);  // search looks at every file, clearing filters if it must
   closeSuggestions();
 }
 function renderSuggestions() {
-  if (suggNoMatch) {
-    suggBox.innerHTML = '<div class="sugg empty">No files match that search</div>';
-  } else {
-    suggBox.innerHTML = suggItems.map((b, i) =>
-      `<div class="sugg${i === suggActive ? ' active' : ''}" data-i="${i}" role="option">` +
-      `<span class="p">${esc(b.path)}</span><span class="n">${fmt(b.lines)} lines</span></div>`).join('');
-  }
+  suggBox.innerHTML = suggNoMatch
+    ? '<div class="sugg empty">No files match that search</div>'
+    : suggItems.map((b, i) =>
+        `<div class="sugg${i === suggActive ? ' active' : ''}" data-i="${i}" role="option" ` +
+        `aria-selected="${i === suggActive}">` +
+        `<span class="p">${esc(b.path)}</span><span class="n">${fmt(b.lines)} lines</span></div>`).join('');
   const open = suggItems.length > 0 || suggNoMatch;
   suggBox.classList.toggle('open', open);
   searchInput.setAttribute('aria-expanded', String(open));
@@ -729,7 +1348,7 @@ function renderSuggestions() {
 function updateSuggestions() {
   const q = searchInput.value.trim().toLowerCase();
   if (!q) { closeSuggestions(); return; }
-  suggItems = buildings.filter(b => b.path.toLowerCase().includes(q)).slice(0, 8);
+  suggItems = buildings.filter((b) => b.path.toLowerCase().includes(q)).slice(0, 8);
   suggActive = suggItems.length ? 0 : -1;
   suggNoMatch = suggItems.length === 0;
   renderSuggestions();
@@ -750,9 +1369,8 @@ searchInput.addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter') {
     const q = searchInput.value.trim().toLowerCase();
     if (!q) return;
-    const b = suggActive >= 0 ? suggItems[suggActive]
-      : buildings.find(x => x.path.toLowerCase().includes(q));
-    if (b) selectBuilding(b);
+    selectBuilding(suggActive >= 0 ? suggItems[suggActive]
+      : buildings.find((x) => x.path.toLowerCase().includes(q)));
   } else if (e.key === 'Escape') {
     // Just close the dropdown; don't let the global Escape handler
     // also unpin the detail card on the same keypress.
@@ -765,17 +1383,23 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeSuggestions(); pin(null); }
 });
 
-// --- Keyboard shortcuts -------------------------------------------------------
-// 1/2/3 switch scene mode, o/l/w flip the toggles, r resets the view,
-// h collapses the HUD, / focuses search. Ignored while typing in search.
+// --- Keyboard shortcuts ---------------------------------------------------------------------------------------
+/* 1/2/3 scene mode, C color mode, I insights, M minimap, O/L/W toggles,
+   R reset, H collapse the HUD, / search. Ignored while typing or while a
+   select has focus (where letter keys jump between options). */
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  if (document.activeElement === searchInput) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
   const k = e.key.toLowerCase();
   if (k === '1') applyMode('day');
   else if (k === '2') applyMode('dusk');
   else if (k === '3') applyMode('night');
-  else if (k === 'o') btnOrbit.click();
+  else if (k === 'c')
+    applyColorMode(COLOR_MODES[(COLOR_MODES.indexOf(colorMode) + 1) % COLOR_MODES.length]);
+  else if (k === 'i') btnInsights.click();
+  else if (k === 'm') minimapWrap.classList.toggle('hidden');
+  else if (k === 'o') { if (!btnOrbit.disabled) btnOrbit.click(); }
   else if (k === 'l') btnLabels.click();
   else if (k === 'w') btnWindows.click();
   else if (k === 'r') resetView();
@@ -785,14 +1409,19 @@ addEventListener('keydown', (e) => {
   refreshStatus();
 });
 
-// --- Resize, render loop, loader ----------------------------------------------
+// --- Initial state, resize, render loop, loader -------------------------------------------------------------------
+applyMode(mode);
+applyColorMode(colorMode);
+applyFilters();   // also paints the minimap, file count and status bar
+drawMinimap();
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
 });
-let loaderHidden = false;
+let loaderHidden = false, lastMapKey = '', lastMapAt = 0;
 renderer.setAnimationLoop(() => {
   if (flight) {
     const k = Math.min(1, (performance.now() - flight.t0) / flight.dur);
@@ -805,11 +1434,21 @@ renderer.setAnimationLoop(() => {
     controls.update();
   }
   updateHover();
-  const t = performance.now() / 1000;
-  for (const bc of beacons) {
-    const s = 1 + 0.38 * Math.sin(t * 2.6 + bc.phase);
-    bc.mesh.scale.setScalar(s);
-    bc.mesh.material.opacity = 0.55 + 0.4 * (0.5 + 0.5 * Math.sin(t * 2.6 + bc.phase));
+  if (!reducedMotion) {
+    const t = performance.now() / 1000;
+    for (const bc of beacons) {
+      const s = Math.sin(t * 2.6 + bc.phase);
+      bc.mesh.scale.setScalar(1 + 0.38 * s);
+      bc.mesh.material.opacity = 0.55 + 0.4 * (0.5 + 0.5 * s);
+    }
+  }
+  // Redraw the minimap only when the camera has actually moved.
+  const mapKey = [controls.target.x, controls.target.z, camera.position.x, camera.position.z]
+    .map((n) => n.toFixed(1)).join(',');
+  if (mapKey !== lastMapKey && performance.now() - lastMapAt > 120
+      && !minimapWrap.classList.contains('hidden')) {
+    lastMapKey = mapKey; lastMapAt = performance.now();
+    drawMinimap();
   }
   renderer.render(scene, camera);
   if (!loaderHidden) {
